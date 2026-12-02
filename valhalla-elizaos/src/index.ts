@@ -5,6 +5,9 @@ import {
   type Project,
   type ProjectAgent,
 } from '@elizaos/core';
+// resolvePlugins turns the character's package-name plugin list into plugins.
+// The root export map types for @elizaos/core omit it, so import the node entry.
+import { resolvePlugins } from '@elizaos/core/node';
 import { character, characters, VALHALLA_ROLE_IDS, type ValhallaRoleId } from './character.ts';
 import { cerberusPlugin } from './cerberus.ts';
 import { valhallaStatusPlugin } from './plugin.ts';
@@ -12,7 +15,12 @@ import { solanaMintPlugin } from './solana-mint.ts';
 import { aiRoomPlugin } from './ai-room.ts';
 import { valkyrieCoderPlugin } from './valkyrie-coder.ts';
 import { clerkToolkitPlugin } from './clerk-toolkit.ts';
-import { registerRuntime, setRuntimeFactory } from './runtime-registry.ts';
+import {
+  registerRuntime,
+  setProtectedRoles,
+  setRuntimeFactory,
+  startIdleSweeper,
+} from './runtime-registry.ts';
 import { ProjectStarterTestSuite } from './__tests__/e2e/project-starter.e2e.ts';
 
 const initializeAgent =
@@ -66,21 +74,57 @@ const alwaysOnRoles: ValhallaRoleId[] = [
 async function bootAgent(role: ValhallaRoleId): Promise<IAgentRuntime> {
   const agent = createProjectAgent(role);
   const startedAt = Date.now();
+  // Every character lists its plugins by package name, with plugin-sql first.
+  // Passing only the role-specific Plugin objects here skipped that list, so a
+  // cold boot came up without a database adapter and without the providers the
+  // eager path has. Resolve the character list too, so the on-demand boot
+  // builds the same agent the eager boot builds.
+  const plugins = await resolvePlugins([
+    ...(agent.character.plugins ?? []),
+    ...(agent.plugins ?? []),
+  ]);
   const runtime = new AgentRuntime({
     character: agent.character,
-    plugins: agent.plugins,
+    plugins,
   });
   await runtime.initialize();
   await agent.init?.(runtime);
   registerRuntime(role, runtime);
+
+  // Agent memory belongs in the network database. Without POSTGRES_URL the SQL
+  // plugin falls back to an embedded local database in this instance, which is
+  // the in-instance memory this design is trying to move off the box.
+  const memoryBackend = process.env.POSTGRES_URL?.trim()
+    ? 'network-postgres'
+    : 'local-embedded';
+  if (memoryBackend === 'local-embedded') {
+    logger.warn(
+      { role },
+      'POSTGRES_URL is not set: this agent keeps its memory in a local embedded database',
+    );
+  }
   logger.info(
-    { role, agentId: runtime.agentId, bootMs: Date.now() - startedAt },
+    {
+      role,
+      agentId: runtime.agentId,
+      bootMs: Date.now() - startedAt,
+      plugins: plugins.map((plugin) => plugin.name),
+      memoryBackend,
+    },
     'Valhalla agent booted on demand',
   );
   return runtime;
 }
 
 setRuntimeFactory(bootAgent);
+
+// Always-on roles are exempt from eviction: they are the eagerly loaded set, and
+// stopping zeus would unregister the plugin routes the chat endpoint serves.
+setProtectedRoles(alwaysOnRoles);
+
+// Boot-on-use only pays off if idle runtimes are released again. Without this,
+// every role ever touched would stay resident for the life of the instance.
+startIdleSweeper();
 
 const project: Project = {
   agents: alwaysOnRoles.map(createProjectAgent),
