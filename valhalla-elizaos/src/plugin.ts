@@ -8,7 +8,7 @@ import {
   type RouteResponse,
 } from '@elizaos/core';
 import { VALHALLA_ROLE_IDS, resolveCharacterId, type ValhallaRoleId } from './character.ts';
-import { ensureRuntime } from './runtime-registry.ts';
+import { beginUse, endUse, ensureRuntime } from './runtime-registry.ts';
 
 type ChatBody = {
   text?: unknown;
@@ -89,6 +89,8 @@ async function handleChat(body: ChatBody, response: RouteResponse) {
   const roomId = createUniqueUuid(runtime, `valhalla-os:room:${role}:${sessionKey}`);
   const worldId = createUniqueUuid(runtime, `valhalla-os:world:${role}`);
 
+  // Marks the role busy so an idle sweep cannot dispose it mid-answer.
+  beginUse(role);
   try {
     const existingRoom = await runtime.getRoom(roomId);
     await runtime.ensureConnection({
@@ -142,6 +144,8 @@ async function handleChat(body: ChatBody, response: RouteResponse) {
       'Chat request failed'
     );
     response.status(502).json({ ok: false, error: 'model_request_failed', agent: role });
+  } finally {
+    endUse(role);
   }
 }
 
