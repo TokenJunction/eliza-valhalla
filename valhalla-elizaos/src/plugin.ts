@@ -45,6 +45,73 @@ function readSessionKey(body: ChatBody, text: string, history: ChatHistoryItem[]
   return (firstUser?.content || text).trim().slice(0, 280);
 }
 
+type ErrorRecord = {
+  name?: unknown;
+  message?: unknown;
+  code?: unknown;
+  detail?: unknown;
+  hint?: unknown;
+  severity?: unknown;
+  schema?: unknown;
+  table?: unknown;
+  column?: unknown;
+  constraint?: unknown;
+  routine?: unknown;
+  cause?: unknown;
+};
+
+const DATABASE_ERROR_FIELDS = [
+  'code',
+  'severity',
+  'schema',
+  'table',
+  'column',
+  'constraint',
+  'detail',
+  'hint',
+  'routine',
+] as const;
+
+/**
+ * Drizzle keeps the SQL it ran in `message` and the driver's error in `cause`,
+ * so logging only `message` on a failed boot hides what the database actually
+ * objected to. Walk the cause chain once and keep the driver's fields.
+ */
+function describeBootError(error: unknown): {
+  errorChain: string[];
+  database?: Record<string, string>;
+} {
+  const errorChain: string[] = [];
+  const database: Record<string, string> = {};
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && !seen.has(current); depth += 1) {
+    seen.add(current);
+    if (typeof current !== 'object') {
+      errorChain.push(String(current));
+      break;
+    }
+    const record = current as ErrorRecord;
+    const name = typeof record.name === 'string' ? record.name : 'Error';
+    const message = typeof record.message === 'string' ? record.message : String(current);
+    const described = DATABASE_ERROR_FIELDS.filter((field) => {
+      const value = record[field];
+      return value !== undefined && value !== null && value !== '';
+    }).map((field) => `${field}=${String(record[field])}`);
+    errorChain.push(
+      described.length > 0 ? `${name}: ${message} (${described.join(', ')})` : `${name}: ${message}`,
+    );
+    for (const field of DATABASE_ERROR_FIELDS) {
+      const value = record[field];
+      if (value !== undefined && value !== null && value !== '') {
+        database[field] = String(value);
+      }
+    }
+    current = record.cause;
+  }
+  return Object.keys(database).length > 0 ? { errorChain, database } : { errorChain };
+}
+
 async function handleChat(body: ChatBody, response: RouteResponse) {
   const text = typeof body.text === 'string' ? body.text.trim() : '';
   if (!text) {
@@ -67,11 +134,14 @@ async function handleChat(body: ChatBody, response: RouteResponse) {
     // Boots the role on first use. Concurrent requests share one boot.
     runtime = await ensureRuntime(role);
   } catch (error) {
+    const { errorChain, database } = describeBootError(error);
     logger.error(
       {
         src: 'valhalla-os-chat',
         agent: role,
         error: error instanceof Error ? error.message : String(error),
+        errorChain,
+        ...(database ? { database } : {}),
       },
       'Agent failed to boot on demand',
     );
