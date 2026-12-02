@@ -1,13 +1,14 @@
 import {
   ChannelType,
   createUniqueUuid,
+  logger,
   type IAgentRuntime,
   type Memory,
   type Plugin,
   type RouteResponse,
 } from '@elizaos/core';
 import { VALHALLA_ROLE_IDS, resolveCharacterId, type ValhallaRoleId } from './character.ts';
-import { getRuntime } from './runtime-registry.ts';
+import { ensureRuntime } from './runtime-registry.ts';
 
 type ChatBody = {
   text?: unknown;
@@ -61,9 +62,20 @@ async function handleChat(body: ChatBody, response: RouteResponse) {
     (VALHALLA_ROLE_IDS as readonly string[]).includes(requested)
       ? (requested as ValhallaRoleId)
       : resolveCharacterId(text);
-  const runtime = getRuntime(role);
-  if (!runtime) {
-    response.status(503).json({ ok: false, error: 'agent_not_ready', agent: role });
+  let runtime: IAgentRuntime;
+  try {
+    // Boots the role on first use. Concurrent requests share one boot.
+    runtime = await ensureRuntime(role);
+  } catch (error) {
+    logger.error(
+      {
+        src: 'valhalla-os-chat',
+        agent: role,
+        error: error instanceof Error ? error.message : String(error),
+      },
+      'Agent failed to boot on demand',
+    );
+    response.status(503).json({ ok: false, error: 'agent_boot_failed', agent: role });
     return;
   }
   if (!runtime.messageService) {
