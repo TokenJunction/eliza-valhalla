@@ -15,6 +15,7 @@ import { solanaMintPlugin } from './solana-mint.ts';
 import { aiRoomPlugin } from './ai-room.ts';
 import { valkyrieCoderPlugin } from './valkyrie-coder.ts';
 import { clerkToolkitPlugin } from './clerk-toolkit.ts';
+import { createValhallaDoorPlugin } from './door-plugin.ts';
 import {
   registerRuntime,
   setProtectedRoles,
@@ -31,8 +32,15 @@ const initializeAgent =
 
 function createProjectAgent(role: ValhallaRoleId): ProjectAgent {
   const roleCharacter = characters[role];
-  const plugins = [valkyrieCoderPlugin, clerkToolkitPlugin];
-  if (role === 'zeus') {
+  // Every agent gets the same door plugin and the same base capabilities. The
+  // model roster and the tool rules live on the door, not in this file, so
+  // Conductor, Odin and Loki cannot drift apart by plugin list.
+  const plugins = [
+    createValhallaDoorPlugin({ role }),
+    valkyrieCoderPlugin,
+    clerkToolkitPlugin,
+  ];
+  if (role === 'odin') {
     plugins.push(valhallaStatusPlugin, solanaMintPlugin, aiRoomPlugin);
   } else if (role === 'cerberus') {
     plugins.push(cerberusPlugin, solanaMintPlugin);
@@ -43,7 +51,7 @@ function createProjectAgent(role: ValhallaRoleId): ProjectAgent {
     character: roleCharacter,
     init: initializeAgent(role, roleCharacter.name),
     plugins,
-    ...(role === 'zeus' ? { tests: [ProjectStarterTestSuite] } : {}),
+    ...(role === 'odin' ? { tests: [ProjectStarterTestSuite] } : {}),
   };
 }
 
@@ -119,15 +127,21 @@ async function bootAgent(role: ValhallaRoleId): Promise<IAgentRuntime> {
 setRuntimeFactory(bootAgent);
 
 // Always-on roles are exempt from eviction: they are the eagerly loaded set, and
-// stopping zeus would unregister the plugin routes the chat endpoint serves.
+// stopping odin would unregister the plugin routes the chat endpoint serves.
 setProtectedRoles(alwaysOnRoles);
 
 // Boot-on-use only pays off if idle runtimes are released again. Without this,
 // every role ever touched would stay resident for the life of the instance.
 startIdleSweeper();
 
+// Exposed so tests can assert the roster without depending on the environment
+// that happened to be set when this module was first imported.
+export function projectAgentsFor(roles: ValhallaRoleId[] = alwaysOnRoles) {
+  return roles.map(createProjectAgent);
+}
+
 const project: Project = {
-  agents: alwaysOnRoles.map(createProjectAgent),
+  agents: projectAgentsFor(),
 };
 
 export {
@@ -135,6 +149,7 @@ export {
   characters,
   conductorCharacter,
   odinCharacter,
+  lokiCharacter,
   wrenCharacter,
   valkyrieCharacter,
   sentinelCharacter,
