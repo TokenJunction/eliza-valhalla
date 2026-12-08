@@ -151,7 +151,7 @@ function usageFrom(value: unknown): DoorUsage {
   return {
     input: Number.isFinite(input) ? input : 0,
     output: Number.isFinite(output) ? output : 0,
-    total: Number.isFinite(total)乌 ? total : 0,
+    total: Number.isFinite(total) ? total : 0,
   };
 }
 
