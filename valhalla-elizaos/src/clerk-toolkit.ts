@@ -27,7 +27,7 @@ export const CLERK_SNIPPET_ACTION = 'CLERK_SNIPPET';
 export const CLERK_MCP_READ_ACTION = 'CLERK_MCP_READ';
 
 export const DEFAULT_ALLOWED_CLERK_ROLES: readonly ValhallaRoleId[] = [
-  'zeus',
+  'odin',
   'odin',
   'wren',
   'valkyrie',
