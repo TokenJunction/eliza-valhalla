@@ -21,7 +21,7 @@ import {
 export const VALKYRIE_CODER_PLUGIN = 'valhalla-valkyrie-coder';
 export const VALKYRIE_PROPOSE_ACTION = 'VALKYRIE_PROPOSE_PATCH';
 export const DEFAULT_ALLOWED_CODING_ROLES: readonly ValhallaRoleId[] = [
-  'zeus',
+  'odin',
   'odin',
   'wren',
   'valkyrie',
