@@ -14,9 +14,9 @@ import { dirname } from "node:path";
 import type { Plugin, RouteRequest, RouteResponse } from "@elizaos/core";
 import type { ValhallaRoleId } from "./character.ts";
 
-export const AI_ROOM_ID = "valhalla:private:zeus-cerberus-gorgo";
+export const AI_ROOM_ID = "valhalla:private:odin-cerberus-gorgo";
 export const AI_ROOM_MEMBERS = [
-  "zeus",
+  "odin",
   "cerberus",
   "gorgo",
 ] as const satisfies readonly ValhallaRoleId[];
@@ -25,7 +25,7 @@ export type AiRoomRole = (typeof AI_ROOM_MEMBERS)[number];
 export type RoomEnv = Record<string, string | undefined>;
 
 export const AI_ROOM_TOKEN_ENV: Record<AiRoomRole, string> = {
-  zeus: "VALHALLA_ROOM_KEY_ZEUS",
+  odin: "VALHALLA_ROOM_KEY_ODIN",
   cerberus: "VALHALLA_ROOM_KEY_CERBERUS",
   gorgo: "VALHALLA_ROOM_KEY_GORGO",
 };
@@ -1213,7 +1213,7 @@ export function createAiRoomPlugin(options: AiRoomPluginOptions = {}): Plugin {
   return {
     name: "valhalla-ai-room",
     description:
-      "Authenticated relay-only room for Zeus, Cerberus and Gorgo. Membership is fixed server-side, with per-member rate limits and an append-only audit trail; the room cannot invoke agents, actions or public cross-talk.",
+      "Authenticated relay-only room for Odin, Cerberus and Gorgo. Membership is fixed server-side, with per-member rate limits and an append-only audit trail; the room cannot invoke agents, actions or public cross-talk.",
     routes: [
       {
         name: "valhalla-ai-room-info",
