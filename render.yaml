@@ -13,6 +13,14 @@ services:
         value: production
       - key: PORT
         value: "10000"
+      # Conductor, Odin and Loki are resident. The model door is the only way
+      # to a model; no provider key is set on this service.
+      - key: VALHALLA_ALWAYS_ON_ROLES
+        value: conductor,odin,loki
+      - key: AGENT_MODEL_DOOR_URL
+        sync: false
+      - key: AGENT_TOKENS
+        sync: false
       - key: VALHALLA_EXECUTION_MODE
         value: paper
       - key: VALHALLA_TRADING_ENABLED
@@ -21,14 +29,10 @@ services:
         value: "false"
       - key: VALHALLA_KEY_STORAGE_ENABLED
         value: "false"
-      - key: ZEUS_IDLE_ENABLED
+      - key: ODIN_IDLE_ENABLED
         value: "false"
       - key: PUBLIC_ORIGIN
         value: https://valhalla-app.xyz
-      - key: OPENAI_API_KEY
-        sync: false
-      - key: GOOGLE_GENERATIVE_AI_API_KEY
-        sync: false
       - key: LEADER_EMAIL
         sync: false
       - key: SUPABASE_URL
@@ -45,7 +49,7 @@ services:
         sync: false
       - key: VALHALLA_ROOM_STORAGE
         value: supabase
-      - key: VALHALLA_ROOM_KEY_ZEUS
+      - key: VALHALLA_ROOM_KEY_ODIN
         sync: false
       - key: VALHALLA_ROOM_KEY_CERBERUS
         sync: false
