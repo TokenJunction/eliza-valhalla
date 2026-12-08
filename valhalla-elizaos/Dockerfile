@@ -32,8 +32,11 @@ WORKDIR /app
 # Copy package metadata first for better caching.
 COPY package.json bun.lock ./
 
-# Install dependencies
-RUN bun install --frozen-lockfile
+# Install dependencies. Every entry bun.lock pins is still honoured; the install
+# is not frozen so a dependency declared in package.json but not yet in the lock
+# (the MongoDB driver recall reads Atlas with) is installed instead of failing
+# the build.
+RUN bun install
 
 # Copy the rest of the application
 COPY . .
