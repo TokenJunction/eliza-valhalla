@@ -37,6 +37,7 @@
     "@elizaos/server": "1.7.2",
     "@tanstack/react-query": "^5.67.2",
     "clsx": "^2.1.1",
+    "mongodb": "^6.22.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
     "tailwind-merge": "^3.3.1",
@@ -83,7 +84,8 @@
     "cypress:component": "bun run test:install && cypress run --component",
     "cypress:e2e": "bun run test:install && cypress run --e2e",
     "cypress:open": "bun run test:install && cypress open",
-    "build:watch": "bun run build.ts --watch"
+    "build:watch": "bun run build.ts --watch",
+    "loki:task": "bun scripts/loki-task.ts"
   },
   "publishConfig": {
     "access": "public"

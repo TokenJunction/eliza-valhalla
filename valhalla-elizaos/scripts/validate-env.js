@@ -1,7 +1,9 @@
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const PRODUCTION_MODEL_KEYS = ['OPENAI_API_KEY', 'GOOGLE_GENERATIVE_AI_API_KEY'];
+// The agents do not hold a model provider key. In production they must be
+// pointed at the one door, with the per-agent tokens that door issues.
+const PER_AGENT_TOKENS = ['CONDUCTOR_AGENT_TOKEN', 'ODIN_AGENT_TOKEN', 'LOKI_AGENT_TOKEN'];
 const REQUIRED_PAIRS = [
   ['SUPABASE_URL', 'SUPABASE_ANON_KEY'],
   ['UPSTASH_REDIS_REST_URL', 'UPSTASH_REDIS_REST_TOKEN'],
@@ -10,7 +12,7 @@ const DISABLED_CAPABILITIES = [
   'VALHALLA_TRADING_ENABLED',
   'VALHALLA_SOCIAL_ENABLED',
   'VALHALLA_KEY_STORAGE_ENABLED',
-  'ZEUS_IDLE_ENABLED',
+  'ODIN_IDLE_ENABLED',
 ];
 
 function isSet(env, key) {
@@ -31,12 +33,19 @@ function validateUrl(env, key, protocols, errors) {
 export function validateEnvironment(env = process.env) {
   const errors = [];
 
+  if (env.NODE_ENV === 'production' && !isSet(env, 'AGENT_MODEL_DOOR_URL')) {
+    errors.push(
+      'Production requires AGENT_MODEL_DOOR_URL: the agents hold no model provider key and call the one door.',
+    );
+  }
+
   if (
     env.NODE_ENV === 'production' &&
-    !PRODUCTION_MODEL_KEYS.some((key) => isSet(env, key))
+    !isSet(env, 'AGENT_TOKENS') &&
+    !PER_AGENT_TOKENS.some((key) => isSet(env, key))
   ) {
     errors.push(
-      `Production requires at least one model provider key: ${PRODUCTION_MODEL_KEYS.join(' or ')}.`,
+      `Production requires an agent token: AGENT_TOKENS or one of ${PER_AGENT_TOKENS.join(', ')}.`,
     );
   }
 

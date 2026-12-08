@@ -54,6 +54,8 @@ async function build() {
             '@elizaos/plugin-sql',
             '@elizaos/cli',
             'zod',
+            // Recall reads Atlas directly; the driver stays out of the bundle.
+            'mongodb',
           ],
           naming: {
             entry: '[dir]/[name].[ext]',
